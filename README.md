@@ -3,9 +3,8 @@
 Data behind [looot.ai/status](https://looot.ai/status). Source of truth for these files: `scripts/status/data-repo` in
 loootai/coset-gateway (#3353); change them there by PR and copy them here.
 
-- `probe.mjs` checks the API gateway, the dashboard, the catalog and MCP every 5 minutes (`.github/workflows/probe.yml`),
-  with plain requests and no key, and writes `status.json`: the current state, the last check, 90 days of daily counts
-  and the incidents.
+- `probe.mjs` is the manual run of the same checks (`.github/workflows/probe.yml`, dispatch only); the logic is in `probe-core.mjs`, shared
+  with the Worker. Plain requests, no key.
 - `incidents/` holds one markdown note per incident. Copy `incidents/_TEMPLATE.md` to `incidents/<date>-<slug>.md`,
   fill it in with the wording of the approved outage notice (B1, B2, B3 in
   `docs/security/customer-incident-notice-templates.md`) and push. The page shows it within a few minutes.
@@ -15,9 +14,13 @@ loootai/coset-gateway (#3353); change them there by PR and copy them here.
     `status: resolved` when it is over.
 - Never put a key, a customer's name or internal detail in a note: this repo is public.
 
-## Timer: the keeper Worker
+## The Worker runs the checks (#3449)
 
-GitHub's schedule skips hours, so a Cloudflare Worker (`worker/index.mjs`, `wrangler.toml`, Cron Trigger every 5 minutes,
-free tier) starts `probe.yml` by `workflow_dispatch` whenever no probe run is queued or running. The cron lines in
-`probe.yml` stay as a fallback. Test: `node --test worker/index.test.mjs`. Deploy: `npx wrangler deploy` and
-`npx wrangler secret put GITHUB_TOKEN` (fine-grained, this repo only, Actions read and write).
+A Cloudflare Worker (`worker/index.mjs`, `wrangler.toml`, free plan) runs the five checks (API, website, catalog, runs, MCP)
+every minute with the code in `probe-core.mjs`, keeps `status.json` (90 days of daily counts, 30 days of hourly counts, the
+last 3 results per component) in a Durable Object with SQLite storage, and serves it at `GET /status.json`
+(`Cache-Control: max-age=30`, CORS for looot.ai). Nothing else is public. The incident notes in `incidents/` stay here: the
+Worker reads them from GitHub and caches them for 5 minutes. The first run seeds history from the `status.json` in this repo.
+`status.json` in this repo is no longer updated by the Worker; `probe.yml` is manual only (one round by hand, and the rollback).
+
+Test: `node --test worker/status.test.mjs`. Deploy (a human step): `npx wrangler deploy`; no secrets.
