@@ -1,13 +1,28 @@
-# looot status keeper (#3353): starts probe.yml every 5 minutes when no probe run is active. See worker/index.mjs.
+# looot status Worker (#3353, #3449): runs the five checks every minute and serves status.json. See worker/index.mjs.
+# Same Worker name as the old keeper on purpose: the deploy replaces it, so no second Worker is left calling GitHub.
 name = "looot-status-keeper"
 main = "worker/index.mjs"
 compatibility_date = "2026-11-01"
 workers_dev = false
 
+# The public address of status.json. The looot.ai zone is in this Cloudflare account, so `wrangler deploy` creates the domain.
+routes = [{ pattern = "status-data.looot.ai", custom_domain = true }]
+
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["* * * * *"]
 
 [vars]
 REPO = "loootai/looot-status"
 BRANCH = "main"
-# Secret (wrangler secret put GITHUB_TOKEN): fine-grained token, repository loootai/looot-status only, Actions: read and write.
+# First run only: the status.json committed in the repo. It keeps the daily counts (days) and last checks; it has no hourly
+# history, so the hourly bars start empty at the first Worker run.
+SEED_URL = "https://raw.githubusercontent.com/loootai/looot-status/main/status.json"
+
+# status.json lives in a Durable Object with SQLite storage (free plan). No secrets.
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "StatusStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StatusStore"]

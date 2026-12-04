@@ -1,15 +1,7 @@
-# looot status probe (#3353, in coset-gateway at scripts/status/data-repo). Every 5 minutes, and on every push of an
-# incident note, it checks the four components and commits status.json, which looot.ai/status reads. A public repo,
-# so scheduled runs cost no Actions minutes. GitHub starts schedules late at busy times: the page shows the last check time.
+# looot status probe, manual only (#3449). The Cloudflare Worker (worker/index.mjs) now runs the checks every minute and serves
+# status.json. This workflow stays for one manual round and as the rollback until the switch-over is done; no schedule.
 name: probe
 on:
-  schedule:
-    - cron: "*/5 * * * *"
-    # Fallback at odd minutes: GitHub delays or drops */5 schedules at busy times (2026-11-25).
-    - cron: "7,17,27,37,47,57 * * * *"
-  push:
-    branches: [main]
-    paths: ["incidents/**", "probe.mjs"]
   workflow_dispatch:
 permissions:
   contents: write
