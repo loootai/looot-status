@@ -21,16 +21,22 @@ export function durableStore(env) {
   return {
     async get(key) {
       const res = await stub.fetch(`https://store/?key=${key}`);
-      return res.status === 404 ? null : res.text();
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`store read ${key} answered ${res.status}`);
+      return res.text();
     },
     async put(key, text) {
-      await stub.fetch(`https://store/?key=${key}`, { method: "PUT", body: text });
+      const res = await stub.fetch(`https://store/?key=${key}`, { method: "PUT", body: text });
+      if (!res.ok) throw new Error(`store write ${key} answered ${res.status}`);
     },
   };
 }
 
-/** Reads incidents/*.md from the GitHub repo (cached INCIDENTS_TTL_MS in the store); a broken note is skipped and logged,
- * and a GitHub failure keeps the last good list and retries after the same TTL. */
+/** The newest notes read per refresh: the free plan allows 50 outgoing requests a run, and old resolved notes are not worth them. */
+export const MAX_INCIDENT_NOTES = 20;
+
+/** Reads the newest MAX_INCIDENT_NOTES notes of incidents/*.md from the GitHub repo (cached INCIDENTS_TTL_MS in the store); a
+ * broken or unreadable note is skipped and logged, and a failed listing keeps the last good list and retries after the same TTL. */
 export async function loadIncidents(env, store, now) {
   const cached = JSON.parse((await store.get(INCIDENTS_KEY)) ?? "null");
   if (cached && now.getTime() - cached.fetchedAt < INCIDENTS_TTL_MS) return cached.items;
@@ -41,12 +47,12 @@ export async function loadIncidents(env, store, now) {
     if (list.status === 404) items = [];
     else {
       if (!list.ok) throw new Error(`incident list answered ${list.status}`);
-      const names = (await list.json()).map((f) => f.name).filter((n) => n.endsWith(".md") && !n.startsWith("_")).sort().reverse();
+      const names = (await list.json()).map((f) => f.name).filter((n) => n.endsWith(".md") && !n.startsWith("_")).sort().reverse().slice(0, MAX_INCIDENT_NOTES);
       items = [];
       for (const name of names) {
-        const raw = await fetch(`https://raw.githubusercontent.com/${env.REPO}/${branch}/incidents/${name}`);
-        if (!raw.ok) throw new Error(`${name} answered ${raw.status}`);
         try {
+          const raw = await fetch(`https://raw.githubusercontent.com/${env.REPO}/${branch}/incidents/${name}`);
+          if (!raw.ok) throw new Error(`${name} answered ${raw.status}`);
           items.push(parseIncident(name.replace(/\.md$/, ""), await raw.text()));
         } catch (error) {
           console.error(`incident note skipped: ${error.message}`);
@@ -57,7 +63,11 @@ export async function loadIncidents(env, store, now) {
     console.error(`incidents not refreshed: ${error.message}`);
     items = cached?.items ?? [];
   }
-  await store.put(INCIDENTS_KEY, JSON.stringify({ fetchedAt: now.getTime(), items }));
+  try {
+    await store.put(INCIDENTS_KEY, JSON.stringify({ fetchedAt: now.getTime(), items }));
+  } catch (error) {
+    console.error(`incident cache not saved: ${error.message}`); // the checks must still be published
+  }
   return items;
 }
 
@@ -97,7 +107,13 @@ export async function handleRequest(request, env, store = durableStore(env)) {
   if (url.pathname !== "/status.json") return new Response("not found\n", { status: 404 });
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET", "access-control-max-age": "86400" } });
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: { allow: "GET, HEAD, OPTIONS" } });
-  const body = await store.get(STATE_KEY);
+  let body;
+  try {
+    body = await store.get(STATE_KEY);
+  } catch (error) {
+    console.error(error.message);
+    return new Response('{"error":"storage error"}', { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store", ...cors } });
+  }
   if (!body) return new Response('{"error":"no status yet"}', { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store", ...cors } });
   return new Response(request.method === "HEAD" ? null : body, {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": `public, max-age=${CACHE_SECONDS}`, ...cors },

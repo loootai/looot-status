@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleRequest, loadIncidents, runProbe, INCIDENTS_TTL_MS } from "./status.mjs";
+import { durableStore, handleRequest, MAX_INCIDENT_NOTES, loadIncidents, runProbe, INCIDENTS_TTL_MS } from "./status.mjs";
 import { COMPONENTS } from "../probe-core.mjs";
 
 const env = { REPO: "loootai/looot-status", BRANCH: "main", SEED_URL: "https://seed/status.json" };
@@ -127,4 +127,38 @@ test("nothing else is public: other paths 404, other methods 405, empty store 50
   const pre = await handleRequest(new Request("https://x/status.json", { method: "OPTIONS", headers: { origin: "https://looot.ai" } }), env, store);
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get("access-control-allow-origin"), "https://looot.ai");
+});
+
+test("only the newest 20 incident notes are read, so the request limit never hides a new one", async () => {
+  const notes = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`2026-01-${String(i + 1).padStart(2, "0")}-n.md`, NOTE]));
+  const calls = mockFetch({ notes });
+  const items = await loadIncidents(env, memoryStore(), new Date("2026-12-04T16:00:00Z"));
+  assert.equal(items.length, MAX_INCIDENT_NOTES);
+  assert.equal(calls.filter((u) => u.includes("/incidents/")).length, MAX_INCIDENT_NOTES);
+  assert.equal(items[0].id, "2026-01-60-n", "newest first");
+});
+
+test("one unreadable note does not drop the others", async () => {
+  mockFetch({ notes: { "a.md": NOTE, "b.md": NOTE } });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).endsWith("/b.md") ? new Response("", { status: 500 }) : real(url, init));
+  const items = await loadIncidents(env, memoryStore(), new Date("2026-12-04T16:00:00Z"));
+  assert.deepEqual(items.map((i) => i.id), ["a"]);
+});
+
+test("a failed Durable Object read or write throws, and the endpoint answers 503, not 200", async () => {
+  const binding = (status) => ({ idFromName: () => "id", get: () => ({ fetch: async () => new Response("boom", { status }) }) });
+  await assert.rejects(durableStore({ STORE: binding(500) }).get("status"), /store read status answered 500/);
+  await assert.rejects(durableStore({ STORE: binding(500) }).put("status", "{}"), /store write status answered 500/);
+  assert.equal(await durableStore({ STORE: binding(404) }).get("status"), null);
+  const res = await handleRequest(new Request("https://x/status.json"), env, durableStore({ STORE: binding(500) }));
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+});
+
+test("a failed save fails the run so the old state stays and the next minute retries", async () => {
+  mockFetch();
+  const store = { ...memoryStore(), put: async () => { throw new Error("store write status answered 500"); } };
+  const now = new Date("2026-12-04T16:00:30Z");
+  await assert.rejects(runProbe(env, store, now, allUp(now)), /store write/);
 });
