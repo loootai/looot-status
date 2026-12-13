@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-13T02:17:08.322Z",
+ "generatedAt": "2026-12-13T13:48:46.617Z",
  "components": [
   {
    "id": "api",
@@ -8,11 +8,11 @@
    "description": "REST API, CLI and runs",
    "state": "up",
    "lastCheck": {
-    "at": "2026-12-13T02:17:08.322Z",
+    "at": "2026-12-13T13:48:46.617Z",
     "ok": true,
     "slow": false,
     "status": 200,
-    "ms": 366,
+    "ms": 470,
     "error": null
    }
   },
@@ -22,11 +22,11 @@
    "description": "Sign-in and the looot.ai dashboard",
    "state": "up",
    "lastCheck": {
-    "at": "2026-12-13T02:17:08.322Z",
+    "at": "2026-12-13T13:48:46.617Z",
     "ok": true,
     "slow": false,
     "status": 200,
-    "ms": 394,
+    "ms": 563,
     "error": null
    }
   },
@@ -36,11 +36,11 @@
    "description": "Search and the public catalog",
    "state": "up",
    "lastCheck": {
-    "at": "2026-12-13T02:17:08.322Z",
+    "at": "2026-12-13T13:48:46.617Z",
     "ok": true,
     "slow": false,
     "status": 200,
-    "ms": 334,
+    "ms": 230,
     "error": null
    }
   },
@@ -50,11 +50,11 @@
    "description": "The MCP server at api.looot.ai/mcp",
    "state": "up",
    "lastCheck": {
-    "at": "2026-12-13T02:17:08.322Z",
+    "at": "2026-12-13T13:48:46.617Z",
     "ok": true,
     "slow": false,
     "status": 401,
-    "ms": 550,
+    "ms": 219,
     "error": null
    }
   }
@@ -404,26 +404,34 @@
   },
   "2026-12-13": {
    "api": {
-    "up": 2,
-    "total": 2
+    "up": 3,
+    "total": 3
    },
    "dashboard": {
-    "up": 2,
-    "total": 2
+    "up": 3,
+    "total": 3
    },
    "catalog": {
-    "up": 2,
-    "total": 2
+    "up": 3,
+    "total": 3
    },
    "mcp": {
-    "up": 2,
-    "total": 2
+    "up": 3,
+    "total": 3
    }
   }
  },
  "incidents": [],
  "recentChecks": {
   "api": [
+   {
+    "at": "2026-12-13T13:48:46.617Z",
+    "ok": true,
+    "slow": false,
+    "status": 200,
+    "ms": 470,
+    "error": null
+   },
    {
     "at": "2026-12-13T02:17:08.322Z",
     "ok": true,
@@ -439,17 +447,17 @@
     "status": 200,
     "ms": 371,
     "error": null
-   },
-   {
-    "at": "2026-12-12T10:30:05.266Z",
-    "ok": true,
-    "slow": false,
-    "status": 200,
-    "ms": 354,
-    "error": null
    }
   ],
   "dashboard": [
+   {
+    "at": "2026-12-13T13:48:46.617Z",
+    "ok": true,
+    "slow": false,
+    "status": 200,
+    "ms": 563,
+    "error": null
+   },
    {
     "at": "2026-12-13T02:17:08.322Z",
     "ok": true,
@@ -465,17 +473,17 @@
     "status": 200,
     "ms": 425,
     "error": null
-   },
-   {
-    "at": "2026-12-12T10:30:05.266Z",
-    "ok": true,
-    "slow": false,
-    "status": 200,
-    "ms": 381,
-    "error": null
    }
   ],
   "catalog": [
+   {
+    "at": "2026-12-13T13:48:46.617Z",
+    "ok": true,
+    "slow": false,
+    "status": 200,
+    "ms": 230,
+    "error": null
+   },
    {
     "at": "2026-12-13T02:17:08.322Z",
     "ok": true,
@@ -491,17 +499,17 @@
     "status": 200,
     "ms": 234,
     "error": null
-   },
-   {
-    "at": "2026-12-12T10:30:05.266Z",
-    "ok": true,
-    "slow": false,
-    "status": 200,
-    "ms": 309,
-    "error": null
    }
   ],
   "mcp": [
+   {
+    "at": "2026-12-13T13:48:46.617Z",
+    "ok": true,
+    "slow": false,
+    "status": 401,
+    "ms": 219,
+    "error": null
+   },
    {
     "at": "2026-12-13T02:17:08.322Z",
     "ok": true,
@@ -516,14 +524,6 @@
     "slow": false,
     "status": 401,
     "ms": 389,
-    "error": null
-   },
-   {
-    "at": "2026-12-12T10:30:05.266Z",
-    "ok": true,
-    "slow": false,
-    "status": 401,
-    "ms": 310,
     "error": null
    }
   ]
